@@ -1,0 +1,20 @@
+[project]
+name = "budget-coach-agent"
+version = "0.1.0"
+description = "A budget coach agent: an LLM that answers money questions by calling tools over your own spending data."
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+claude = ["anthropic>=2.25"]
+dev = ["anthropic>=2.25", "pytest>=8"]
+
+[project.scripts]
+budget-coach = "budget_coach.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["budget_coach*"]
