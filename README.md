@@ -28,7 +28,7 @@ question ─► model ─► tool calls ─► validate ─► (ask you, if it w
 ```
 
 - **The loop** ([agent.py](budget_coach/agent.py)) sends the conversation and the tool list to the model. It runs each tool the model asks for and sends the results back. It repeats until the model answers in plain text.
-- **The tools** ([tools.py](budget_coach/tools.py)) cover a month summary, a list of entries, a month-by-month comparison, the shopping list, a purchase planner, and three writes: add an expense, set a budget, add a list item.
+- **The tools** ([tools.py](budget_coach/tools.py)) cover a month summary, a list of entries, a month-by-month comparison, the shopping list, a purchase planner, and four writes: add an expense, add income, set a budget, add a list item.
 - **The model is pluggable** ([models/](budget_coach/models/)). The loop works with a provider-neutral conversation. Each provider turns it into its own API format: [Claude](budget_coach/models/claude.py) through the Anthropic SDK, [Ollama](budget_coach/models/ollama.py) over its local HTTP API, and a [scripted model](budget_coach/models/scripted.py) for tests.
 - **The web UI** ([web.py](budget_coach/web.py), [index.html](budget_coach/static/index.html)) uses only the standard library and listens on 127.0.0.1 only. The agent loop asks for approval by calling a function. In the web version, that call pauses the worker thread until you press Approve or Decline, so the loop is the same in the terminal and the browser. The page polls for events, renders a safe subset of markdown and escapes everything else. A side panel shows the month's budgets and shopping list.
 - **The data** ([store.py](budget_coach/store.py)) is SQLite: entries, budgets per month and category, and a shopping list. New databases start with three months of made-up sample data.
@@ -38,6 +38,8 @@ question ─► model ─► tool calls ─► validate ─► (ask you, if it w
 - **Figures come from tools, not from the model.** Language models are unreliable at adding up. Totals, what's left, the daily allowance, and which purchases fit are all computed in code. The model only explains them.
 - **Nothing is saved without a yes.** Tools that write are marked as such. The loop shows you exactly what will be saved, for example "Record UGX 12,000 spent on Transport (Boda to town) on 2026-12-24". It runs the tool only if you say yes. If you say no, the model is told that nothing was saved, and it carries on.
 - **Every argument is checked before anything runs.** This includes types, categories, month format, and whole positive amounts. Future dates are refused. A bad call goes back to the model as an error it can fix. The person never gets asked to approve an invalid write.
+- **Every question has a time limit (5 minutes), and the web page has a Stop button.** Stopping closes the request to the local model, so Ollama stops generating too. A stop that comes while an approval is waiting counts as a no.
+- **It says what it can't do.** Asked to delete an entry, it answers in one sentence that it can't, and what it can do instead, rather than trying anyway.
 - **A looping model is stopped.** Each question has a limit on tool rounds. When the limit is reached, every outstanding call still gets a result, so the conversation stays valid for the next question.
 - **Money is whole shillings in integer columns.** Nothing is rounded by floating point.
 - **Each provider gets its own turns back unchanged.** Claude's thinking blocks, for example, are returned exactly as received.
@@ -53,7 +55,7 @@ pip install -e ".[dev]"
 
 budget-coach --demo        # the real tools and loop, with a scripted model; no key needed
 budget-coach --web         # the web UI at http://127.0.0.1:8765
-pytest -q                  # 40 tests
+pytest -q                  # 48 tests
 ```
 
 **With a free local model** (nothing leaves your computer):

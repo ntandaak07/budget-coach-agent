@@ -102,3 +102,17 @@ def test_rejects_non_json_posts(app):
 def test_unknown_confirmation_is_404(app):
     base = app([])
     assert post(base + "/api/confirm", {"n": 99, "yes": True})[0] == 404
+
+
+def test_stop_ends_a_question_waiting_for_approval(app, store):
+    base = app([AssistantTurn("", [ToolCall("a", "add_expense", {
+                    "amount": 5000, "category": "Food", "note": None, "day": None})]),
+                AssistantTurn("never reached")])
+    post(base + "/api/ask", {"text": "add 5k food"})
+    wait_for(base, lambda d: any(e["type"] == "confirm" for e in d["events"]))
+    assert post(base + "/api/stop", {})[1]["ok"] is True
+    data = wait_for(base, lambda d: not d["busy"])
+    assert data["events"][-1] == {"type": "answer", "text": "Stopped. Ask again when you're ready.",
+                                  "n": data["events"][-1]["n"]}
+    assert not any(e.amount == 5000 and e.category == "Food" and e.note == ""
+                   for e in store.entries("2026-12", "Food"))

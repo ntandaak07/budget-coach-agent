@@ -4,39 +4,74 @@
 """
 from __future__ import annotations
 
+import http.client
 import json
 import os
+import threading
 import urllib.error
-import urllib.request
 from typing import Callable
+from urllib.parse import urlparse
 
 from .base import AssistantTurn, ModelError, ToolCall, ToolResults, ToolSpec, Turn, UserText
 
 DEFAULT_MODEL = "qwen3:4b"
 
 
-def _http_post(url: str, body: dict, timeout: float) -> dict:
-    req = urllib.request.Request(url, data=json.dumps(body).encode(),
-                                 headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read())
+class Cancelled(Exception):
+    pass
 
 
 class OllamaModel:
     provider = "ollama"
 
     def __init__(self, model: str | None = None, host: str | None = None,
-                 post: Callable[[str, dict, float], dict] = _http_post):
+                 post: Callable[[str, dict, float], dict] | None = None):
         self.name = model or os.environ.get("BUDGET_COACH_OLLAMA_MODEL") or DEFAULT_MODEL
         self.host = (host or os.environ.get("OLLAMA_HOST") or "http://localhost:11434").rstrip("/")
         if not self.host.startswith("http"):
             self.host = "http://" + self.host
-        self.post = post
+        self.post = post or self._http_post
         self._ids = 0
+        self._conn: http.client.HTTPConnection | None = None
+        self._cancelled = False
+        self._lock = threading.Lock()
         # Left to the model unless set. qwen3:4b reasons even with thinking off, and then its
         # reasoning lands in the answer, so the default is not to send the setting at all.
         think = (os.environ.get("BUDGET_COACH_OLLAMA_THINK") or "").lower()
         self.think = True if think in ("1", "yes", "true") else False if think in ("0", "no", "false") else None
+
+    def _http_post(self, url: str, body: dict, timeout: float) -> dict:
+        u = urlparse(url)
+        conn = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=timeout)
+        with self._lock:
+            if self._cancelled:
+                raise Cancelled()
+            self._conn = conn
+        try:
+            conn.request("POST", u.path, json.dumps(body), {"Content-Type": "application/json"})
+            resp = conn.getresponse()
+            data = resp.read()
+            if resp.status >= 400:
+                raise urllib.error.HTTPError(url, resp.status, resp.reason, resp.headers, None)
+            return json.loads(data)
+        except (OSError, http.client.HTTPException):
+            if self._cancelled:
+                raise Cancelled()
+            raise
+        finally:
+            with self._lock:
+                self._conn = None
+            conn.close()
+
+    def cancel(self) -> None:
+        """Close the request in flight. Ollama stops generating when the client goes away."""
+        with self._lock:
+            self._cancelled = True
+            if self._conn is not None and self._conn.sock is not None:
+                try:
+                    self._conn.sock.shutdown(2)
+                except OSError:
+                    pass
 
     def _messages(self, system: str, turns: list[Turn]) -> list[dict]:
         messages = [{"role": "system", "content": system}]
@@ -62,14 +97,19 @@ class OllamaModel:
         }
         if self.think is not None:
             body["think"] = self.think
+        self._cancelled = False
         try:
             data = self.post(f"{self.host}/api/chat", body, 300)
+        except Cancelled:
+            raise ModelError("Stopped.")
         except urllib.error.HTTPError as e:
-            detail = e.read().decode(errors="replace")[:200]
+            detail = ""
             if e.code == 404:
                 raise ModelError(f"Ollama has no model '{self.name}'. Run: ollama pull {self.name}")
             raise ModelError(f"Ollama returned an error ({e.code}): {detail}")
-        except (urllib.error.URLError, OSError):
+        except TimeoutError:
+            raise ModelError("The local model took longer than 5 minutes on one step.")
+        except (urllib.error.URLError, OSError, http.client.HTTPException):
             raise ModelError(f"Could not reach Ollama at {self.host}. Is `ollama serve` running?")
 
         message = data.get("message") or {}

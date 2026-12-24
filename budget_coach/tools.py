@@ -93,6 +93,7 @@ class Toolbox:
         amount = {"type": "integer", "minimum": 1, "maximum": 1_000_000_000,
                   "description": "Whole Uganda shillings, no decimals."}
         expense_cat = {"type": "string", "enum": EXPENSE_CATEGORIES}
+        income_cat = {"type": "string", "enum": INCOME_CATEGORIES}
         any_cat = {"type": "string", "enum": EXPENSE_CATEGORIES + INCOME_CATEGORIES}
         self.tools = {t.name: t for t in [
             Tool("month_summary",
@@ -124,6 +125,14 @@ class Toolbox:
                   "day": _nullable({"type": "string", "description": "YYYY-MM-DD; null for today."})},
                  self._add_expense, writes=True,
                  describe=lambda a: f"Record {ugx(a['amount'])} spent on {a['category']}"
+                                    + (f" ({a['note']})" if a["note"] else "")
+                                    + f" on {a['day'] or self.today.isoformat()}"),
+            Tool("add_income", "Records money received: salary, side income, a gift. Confirmed first.",
+                 {"amount": amount, "category": income_cat,
+                  "note": _nullable({"type": "string", "description": "Where it came from, if the person said; otherwise null."}),
+                  "day": _nullable({"type": "string", "description": "YYYY-MM-DD; null for today."})},
+                 self._add_income, writes=True,
+                 describe=lambda a: f"Record {ugx(a['amount'])} received as {a['category']}"
                                     + (f" ({a['note']})" if a["note"] else "")
                                     + f" on {a['day'] or self.today.isoformat()}"),
             Tool("set_budget", "Sets the budget for one expense category in a month. Confirmed first.",
@@ -231,15 +240,21 @@ class Toolbox:
                 "does_not_fit": does_not_fit, "unpriced": unpriced}
 
     # write tools
-    def _add_expense(self, a: dict) -> dict:
+    def _add_entry(self, kind: str, a: dict) -> dict:
         try:
             day = date.fromisoformat(a["day"]) if a["day"] else self.today
         except ValueError:
             raise ToolError("'day' must be a date, YYYY-MM-DD.")
         if day > self.today:
             raise ToolError("That date is in the future.")
-        entry_id = self.store.add_entry(day, a["amount"], "expense", a["category"], (a["note"] or "").strip())
+        entry_id = self.store.add_entry(day, a["amount"], kind, a["category"], (a["note"] or "").strip())
         return {"saved": True, "entry_id": entry_id, "day": day.isoformat()}
+
+    def _add_expense(self, a: dict) -> dict:
+        return self._add_entry("expense", a)
+
+    def _add_income(self, a: dict) -> dict:
+        return self._add_entry("income", a)
 
     def _set_budget(self, a: dict) -> dict:
         self.store.set_budget(a["month"], a["category"], a["amount"])

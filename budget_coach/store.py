@@ -13,7 +13,7 @@ EXPENSE_CATEGORIES = [
     "Food", "Transport", "Rent", "Utilities", "Airtime & data", "Home setup",
     "Health", "Family", "Fun", "Savings", "Other",
 ]
-INCOME_CATEGORIES = ["Salary", "Side income", "Other income"]
+INCOME_CATEGORIES = ["Salary", "Side income", "Gift", "Other income"]
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS entry (

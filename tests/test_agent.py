@@ -119,3 +119,22 @@ def test_expense_without_a_note_is_saved_without_asking_for_one(toolbox, store):
     agent.ask("add an expense of 200k transport")
     assert asked == ["Record UGX 200,000 spent on Transport on 2026-12-24"]
     assert any(e.amount == 200000 and e.note == "" for e in store.entries("2026-12", "Transport"))
+
+
+def test_income_is_recorded_after_approval(toolbox, store):
+    before = store.totals("2026-12").get(("income", "Gift"), 0)
+    agent, _, asked = make(toolbox, [
+        AssistantTurn("", [ToolCall("a", "add_income", {
+            "amount": 200000, "category": "Gift", "note": "From a friend", "day": None})]),
+        AssistantTurn("Saved."),
+    ])
+    agent.ask("add income of 200,000 it is a gift from a friend")
+    assert asked == ["Record UGX 200,000 received as Gift (From a friend) on 2026-12-24"]
+    assert store.totals("2026-12")[("income", "Gift")] == before + 200000
+
+
+def test_income_cannot_use_an_expense_category(toolbox):
+    import pytest
+    from budget_coach.tools import ToolError
+    with pytest.raises(ToolError, match="must be one of"):
+        toolbox.prepare("add_income", {"amount": 1, "category": "Food", "note": None, "day": None})

@@ -47,7 +47,9 @@ class Session:
         n = self._push({"type": "confirm", "text": question})
         with self.lock:
             self._waiting[n] = (done, answer)
-        done.wait(CONFIRM_TIMEOUT)
+        waited = 0.0
+        while not done.wait(0.25) and waited < CONFIRM_TIMEOUT and not self.agent._stop:
+            waited += 0.25
         with self.lock:
             self._waiting.pop(n, None)
         self._push({"type": "confirmed" if answer[0] else "declined_by_user", "ref": n})
@@ -84,6 +86,14 @@ class Session:
         finally:
             with self.lock:
                 self.busy = False
+
+    def stop(self) -> bool:
+        with self.lock:
+            if not self.busy:
+                return False
+        self._push({"type": "stopping", "text": ""})
+        self.agent.stop("Stopped. Ask again when you're ready.")
+        return True
 
     def reset(self) -> bool:
         with self.lock:
@@ -162,6 +172,8 @@ def make_handler(session: Session):
             elif self.path == "/api/confirm":
                 ok = session.answer(int(data.get("n") or 0), data.get("yes") is True)
                 self._json({"ok": ok}, 200 if ok else 404)
+            elif self.path == "/api/stop":
+                self._json({"ok": session.stop()})
             elif self.path == "/api/reset":
                 self._json({"ok": session.reset()})
             else:
