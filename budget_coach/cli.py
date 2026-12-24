@@ -29,7 +29,11 @@ def _on_event(e: Event) -> None:
 
 
 def _confirm(question: str) -> bool:
-    answer = input(_style(ORANGE, f"  ? {question}. OK? [y/N] ")).strip().lower()
+    try:
+        answer = input(_style(ORANGE, f"  ? {question}. OK? [y/N] ")).strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        print()
+        return False  # no answer is a no
     return answer in ("y", "yes")
 
 

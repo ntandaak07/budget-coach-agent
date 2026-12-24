@@ -120,11 +120,12 @@ class Toolbox:
                  {"month": MONTH, "category": expense_cat}, self._plan_purchases),
             Tool("add_expense", "Records money spent. The person is asked to confirm first.",
                  {"amount": amount, "category": expense_cat,
-                  "note": {"type": "string", "description": "What it was for."},
+                  "note": _nullable({"type": "string", "description": "What it was for, if the person said; otherwise null. Do not ask for one."}),
                   "day": _nullable({"type": "string", "description": "YYYY-MM-DD; null for today."})},
                  self._add_expense, writes=True,
                  describe=lambda a: f"Record {ugx(a['amount'])} spent on {a['category']}"
-                                    f" ({a['note']}) on {a['day'] or self.today.isoformat()}"),
+                                    + (f" ({a['note']})" if a["note"] else "")
+                                    + f" on {a['day'] or self.today.isoformat()}"),
             Tool("set_budget", "Sets the budget for one expense category in a month. Confirmed first.",
                  {"month": MONTH, "category": expense_cat,
                   "amount": {**amount, "minimum": 0}},
@@ -237,7 +238,7 @@ class Toolbox:
             raise ToolError("'day' must be a date, YYYY-MM-DD.")
         if day > self.today:
             raise ToolError("That date is in the future.")
-        entry_id = self.store.add_entry(day, a["amount"], "expense", a["category"], a["note"])
+        entry_id = self.store.add_entry(day, a["amount"], "expense", a["category"], (a["note"] or "").strip())
         return {"saved": True, "entry_id": entry_id, "day": day.isoformat()}
 
     def _set_budget(self, a: dict) -> dict:

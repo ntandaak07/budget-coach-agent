@@ -108,3 +108,14 @@ def test_conversation_carries_over_between_questions(toolbox):
 def test_system_prompt_states_today(toolbox):
     agent, _, _ = make(toolbox, [])
     assert "Today is 2026-12-24" in agent.system and "2026-12" in agent.system
+
+
+def test_expense_without_a_note_is_saved_without_asking_for_one(toolbox, store):
+    agent, _, asked = make(toolbox, [
+        AssistantTurn("", [ToolCall("a", "add_expense", {
+            "amount": 200000, "category": "Transport", "note": None, "day": None})]),
+        AssistantTurn("Saved."),
+    ])
+    agent.ask("add an expense of 200k transport")
+    assert asked == ["Record UGX 200,000 spent on Transport on 2026-12-24"]
+    assert any(e.amount == 200000 and e.note == "" for e in store.entries("2026-12", "Transport"))

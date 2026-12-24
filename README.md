@@ -49,7 +49,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
 budget-coach --demo        # the real tools and loop, with a scripted model; no key needed
-pytest -q                  # 30 tests
+pytest -q                  # 33 tests
 ```
 
 **With a free local model** (nothing leaves your computer):
