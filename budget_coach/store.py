@@ -72,7 +72,8 @@ class Entry:
 
 class Store:
     def __init__(self, path: str = ":memory:"):
-        self.db = sqlite3.connect(path)
+        # The web UI reads from one thread while the agent writes from another.
+        self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
 

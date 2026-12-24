@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Budget Coach</title>
+<style>
+  :root {
+    --paper: #fcfaf8; --card: #ffffff; --ink: #1d1a17; --muted: #77706a; --line: #ece6e0;
+    --orange: #e8590c; --orange-dark: #c2470a; --orange-tint: #fff1e8; --green: #2f7d4f; --red: #c8331f;
+    --radius: 14px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--paper); color: var(--ink); font-size: 15px; line-height: 1.5; }
+  .mono { font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  button { font: inherit; cursor: pointer; }
+
+  .app { display: grid; grid-template-columns: minmax(0, 1fr) 360px; height: 100vh; }
+  main { display: flex; flex-direction: column; min-height: 0; }
+  header { display: flex; align-items: center; gap: 12px; padding: 16px 28px; border-bottom: 1px solid var(--line); }
+  .logo { width: 34px; height: 34px; border-radius: 10px; background: linear-gradient(135deg, #ff8a3d, #d9480f);
+          display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; }
+  header h1 { font-size: 17px; margin: 0; font-weight: 750; letter-spacing: -0.01em; }
+  .badge { font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; }
+  header .spacer { flex: 1; }
+  .ghost { background: none; border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; color: var(--ink); }
+  .ghost:hover { border-color: #d8cfc6; }
+
+  #log { flex: 1; overflow-y: auto; padding: 28px; display: flex; flex-direction: column; gap: 14px; }
+  .inner { max-width: 760px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+  .msg { max-width: 88%; padding: 12px 16px; border-radius: var(--radius); }
+  .msg p { margin: 0 0 8px; } .msg p:last-child { margin-bottom: 0; }
+  .msg ul { margin: 4px 0 8px; padding-left: 20px; }
+  .user { align-self: flex-end; background: var(--orange); color: #fff; border-bottom-right-radius: 4px; }
+  .coach { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+  .error { align-self: flex-start; background: #fdecea; color: var(--red); border: 1px solid #f5c6bf; }
+  .step { align-self: flex-start; font-size: 12.5px; color: var(--muted); display: flex; gap: 8px; align-items: baseline; padding-left: 4px; }
+  .step b { color: var(--orange); font-weight: 600; }
+  .step.err { color: var(--red); }
+
+  .confirm { align-self: flex-start; max-width: 88%; background: var(--orange-tint); border: 1px solid #f7cdb3;
+             border-radius: var(--radius); padding: 14px 16px; }
+  .confirm .q { font-weight: 600; margin-bottom: 10px; }
+  .confirm .label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--orange-dark); margin-bottom: 4px; }
+  .confirm .actions { display: flex; gap: 8px; }
+  .primary { background: var(--orange); color: #fff; border: 0; border-radius: 10px; padding: 8px 16px; font-weight: 600; }
+  .primary:hover { background: var(--orange-dark); }
+  .primary:disabled { background: #e8c7b3; cursor: default; }
+  .confirm .result { font-size: 13px; font-weight: 600; }
+  .confirm .result.yes { color: var(--green); } .confirm .result.no { color: var(--muted); }
+
+  .working { align-self: flex-start; color: var(--muted); font-size: 13px; display: flex; gap: 6px; align-items: center; padding-left: 4px; }
+  .dots span { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--orange); margin-right: 3px; animation: blink 1.2s infinite both; }
+  .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
+
+  .empty { margin: auto; text-align: center; max-width: 520px; padding: 20px 0; }
+  .empty h2 { font-size: 26px; letter-spacing: -0.02em; margin: 0 0 6px; }
+  .empty p { color: var(--muted); margin: 0 0 22px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .chip { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px; font-size: 14px; color: var(--ink); }
+  .chip:hover { border-color: var(--orange); color: var(--orange-dark); }
+
+  form { padding: 16px 28px 22px; border-top: 1px solid var(--line); background: var(--paper); }
+  .composer { max-width: 760px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end;
+              background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 8px 8px 8px 16px; }
+  .composer:focus-within { border-color: #f2a679; box-shadow: 0 0 0 3px #fde3d3; }
+  textarea { flex: 1; border: 0; outline: 0; resize: none; font: inherit; background: none; padding: 7px 0; max-height: 140px; color: var(--ink); }
+  .hint { max-width: 760px; margin: 8px auto 0; font-size: 12px; color: var(--muted); }
+
+  aside { border-left: 1px solid var(--line); background: #f7f3ef; overflow-y: auto; padding: 22px 22px 30px; }
+  aside h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; font-weight: 650; }
+  aside h3:first-child { margin-top: 0; }
+  .hero { background: linear-gradient(135deg, #ff8a3d, #d9480f); color: #fff; border-radius: 18px; padding: 18px; }
+  .hero .k { font-size: 13px; opacity: .85; }
+  .hero .v { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .hero .row { display: flex; gap: 16px; margin-top: 10px; font-size: 13px; }
+  .hero .row div { flex: 1; } .hero .row b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .pill { display: inline-block; margin-top: 12px; background: rgba(255,255,255,.2); border-radius: 999px; padding: 3px 10px; font-size: 12.5px; }
+  .cat { margin-bottom: 11px; }
+  .cat .top { display: flex; justify-content: space-between; font-size: 13.5px; gap: 8px; }
+  .cat .top span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .bar { height: 7px; border-radius: 99px; background: #ebe3dc; margin-top: 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--orange); border-radius: 99px; }
+  .cat.over .bar i { background: var(--red); } .cat.over .top span:last-child { color: var(--red); }
+  .shop { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+  .shop li { display: flex; justify-content: space-between; gap: 8px; padding: 9px 14px; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .shop li:last-child { border-bottom: 0; }
+  .shop li span:last-child { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .shop li.bought span:first-child { text-decoration: line-through; color: var(--muted); }
+  .shop .total { font-weight: 650; } .shop .total span:last-child { color: var(--ink); }
+
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
+    main { height: 100vh; }
+    aside { border-left: 0; border-top: 1px solid var(--line); }
+    header, #log, form { padding-left: 16px; padding-right: 16px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <main>
+    <header>
+      <div class="logo">B</div>
+      <h1>Budget Coach</h1>
+      <span class="badge mono" id="model">…</span>
+      <span class="spacer"></span>
+      <button class="ghost" id="reset" type="button">New chat</button>
+    </header>
+    <div id="log"><div class="inner" id="inner"></div></div>
+    <form id="form">
+      <div class="composer">
+        <textarea id="q" rows="1" placeholder="Ask about your money, or say “add 200k transport”…" aria-label="Your question"></textarea>
+        <button class="primary" id="send" type="submit">Send</button>
+      </div>
+      <p class="hint">Figures come from your records. Nothing is saved until you approve it.</p>
+    </form>
+  </main>
+  <aside id="panel" aria-label="This month"></aside>
+</div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const inner = $("#inner"), log = $("#log"), q = $("#q"), send = $("#send");
+const ugx = (n) => "UGX " + Number(n).toLocaleString("en-US");
+const SUGGESTIONS = [
+  "How am I doing this month?",
+  "Can I afford the rest of my move-in list?",
+  "Is my transport spending going up?",
+  "Add an expense of 200k transport",
+];
+let last = 0, busy = false, polling = false, started = 0;
+setInterval(() => {
+  const s = document.getElementById("secs");
+  if (s) s.textContent = Math.round((Date.now() - started) / 1000) + "s";
+}, 1000);
+
+function esc(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// A small, safe markdown subset: paragraphs, bullet lists, **bold**. Text is escaped first.
+function md(text) {
+  const inline = (s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/^#+\s*/, "");
+  const out = []; let list = null;
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    const item = line.match(/^[-*•]\s+(.*)/);
+    if (item) { (list ||= []).push(`<li>${inline(item[1])}</li>`); continue; }
+    if (list) { out.push(`<ul>${list.join("")}</ul>`); list = null; }
+    if (line) out.push(`<p>${inline(line)}</p>`);
+  }
+  if (list) out.push(`<ul>${list.join("")}</ul>`);
+  return out.join("");
+}
+
+function add(html, cls) {
+  const el = document.createElement("div");
+  el.className = cls; el.innerHTML = html;
+  inner.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+function showEmpty() {
+  inner.innerHTML = `<div class="empty"><h2>What do you want to know?</h2>
+    <p>Ask about your spending, budgets or shopping list, or tell it what you spent.</p>
+    <div class="chips">${SUGGESTIONS.map((s) => `<button class="chip" type="button">${esc(s)}</button>`).join("")}</div></div>`;
+  inner.querySelectorAll(".chip").forEach((b) => (b.onclick = () => ask(b.textContent)));
+}
+
+function setWorking(on) {
+  busy = on; send.disabled = on;
+  const w = $("#working");
+  if (on && !w) {
+    const el = add(`<span class="dots"><span></span><span></span><span></span></span> Working <span class="mono" id="secs"></span>`, "working");
+    el.id = "working"; started = Date.now();
+  }
+  if (on && w) inner.appendChild(w);
+  if (!on && w) w.remove();
+}
+
+function render(e) {
+  inner.querySelector(".empty")?.remove();
+  if (e.type === "user") add(esc(e.text), "msg user");
+  else if (e.type === "answer") add(md(e.text || "(no answer)"), "msg coach");
+  else if (e.type === "error") add(esc(e.text), "msg error");
+  else if (e.type === "tool_call") add(`<b>→</b><span class="mono">${esc(e.text)}</span>`, "step");
+  else if (e.type === "tool_result" && e.text !== "ok") add(`<span class="mono">${esc(e.text)}</span>`, "step err");
+  else if (e.type === "tool_result") refresh();  // a write may have changed the figures
+  else if (e.type === "confirm") {
+    const el = add(`<div class="label">Needs your OK</div><div class="q">${esc(e.text)}</div>
+      <div class="actions"><button class="primary" data-yes="1" type="button">Approve</button>
+      <button class="ghost" data-yes="0" type="button">Decline</button></div>`, "confirm");
+    el.id = "c" + e.n;
+    el.querySelectorAll("button").forEach((b) => (b.onclick = () => decide(e.n, b.dataset.yes === "1")));
+  } else if (e.type === "confirmed" || e.type === "declined_by_user") {
+    const el = document.getElementById("c" + e.ref);
+    if (el) el.querySelector(".actions").outerHTML = e.type === "confirmed"
+      ? `<div class="result yes">✓ Approved</div>` : `<div class="result no">✗ Declined, nothing saved</div>`;
+  }
+  if (busy) setWorking(true);  // keep the indicator last
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  return res.json();
+}
+
+async function poll() {
+  if (polling) return; polling = true;
+  try {
+    while (true) {
+      const data = await api(`/api/events?after=${last}`);
+      for (const e of data.events) { last = e.n; render(e); }
+      if (!data.busy) break;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  } finally { polling = false; setWorking(false); refresh(); }
+}
+
+async function ask(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  q.value = ""; grow();
+  const res = await api("/api/ask", { text });
+  if (res.error) { add(esc(res.error), "msg error"); return; }
+  setWorking(true); poll();
+}
+
+async function decide(n, yes) {
+  document.getElementById("c" + n)?.querySelectorAll("button").forEach((b) => (b.disabled = true));
+  await api("/api/confirm", { n, yes });
+}
+
+async function refresh() {
+  const { model, summary: s, shopping } = await api("/api/overview");
+  $("#model").textContent = model;
+  const month = new Date(s.month + "-01T00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+  const cats = s.categories.filter((c) => c.budget != null).map((c) => {
+    const pct = c.budget ? Math.min(100, (c.spent / c.budget) * 100) : 100;
+    return `<div class="cat ${c.over_budget ? "over" : ""}"><div class="top"><span>${esc(c.category)}</span>
+      <span>${ugx(c.spent)} / ${ugx(c.budget)}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>`;
+  }).join("");
+  const items = shopping.items.map((i) => `<li class="${i.bought ? "bought" : ""}"><span>${esc(i.name)}</span>
+    <span>${i.estimate ? ugx(i.estimate) : "no price"}</span></li>`).join("");
+  $("#panel").innerHTML = `
+    <h3>${month}</h3>
+    <div class="hero"><div class="k">Net so far</div><div class="v">${ugx(s.net)}</div>
+      <div class="row"><div>In<b>${ugx(s.income)}</b></div><div>Out<b>${ugx(s.spent)}</b></div></div>
+      ${s.per_day_left != null ? `<span class="pill">${ugx(s.per_day_left)} a day for ${s.days_left_including_today} days</span>` : ""}</div>
+    <h3>Budgets</h3>${cats || `<p class="hint">No budgets set.</p>`}
+    <h3>Shopping list</h3>
+    <ul class="shop">${items}<li class="total"><span>Still to buy</span><span>${ugx(shopping.open_estimate_total)}</span></li></ul>`;
+}
+
+function grow() { q.style.height = "auto"; q.style.height = Math.min(q.scrollHeight, 140) + "px"; }
+q.addEventListener("input", grow);
+q.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); ask(q.value); } });
+$("#form").addEventListener("submit", (e) => { e.preventDefault(); ask(q.value); });
+$("#reset").onclick = async () => {
+  if (busy) return;
+  await api("/api/reset", {}); last = 0; showEmpty();
+};
+
+(async () => {
+  refresh();
+  const data = await api("/api/events?after=0");
+  if (!data.events.length) showEmpty();
+  for (const e of data.events) { last = e.n; render(e); }
+  if (data.busy) { setWorking(true); poll(); }
+  q.focus();
+})();
+</script>
+</body>
+</html>

@@ -58,6 +58,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--db", default="budget.db", help="SQLite file (made with sample data if new)")
     p.add_argument("--demo", action="store_true",
                    help="run three example questions with a scripted model; no key needed")
+    p.add_argument("--web", action="store_true", help="open the web UI instead of the terminal chat")
+    p.add_argument("--port", type=int, default=8765, help="port for --web (default 8765)")
     args = p.parse_args(argv)
 
     today = date.today()
@@ -77,6 +79,15 @@ def main(argv: list[str] | None = None) -> None:
         return
 
     model = _make_model(args.provider, args.model)
+    if args.web:
+        from .web import Session, serve
+        server = serve(Session(model, toolbox), args.port)
+        print(f"Budget coach on {model.name}: http://127.0.0.1:{args.port}  (Ctrl-C to stop)")
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print()
+        return
     agent = Agent(model, toolbox, _confirm, _on_event)
     print(_style(DIM, f"Budget coach on {model.name}. Ask about your money; Ctrl-D to quit.\n"))
     while True:

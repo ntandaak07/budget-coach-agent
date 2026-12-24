@@ -2,7 +2,9 @@
 
 An AI agent that helps you manage your money. You ask it questions in plain language, such as "can I afford the rest of my move-in list?" or "is my transport spending going up?". It answers by calling tools over your own spending records. It reads before it advises, it never does the arithmetic itself, and it asks you before it saves anything.
 
-It runs on **Claude** or on a **free local model through Ollama**. The tests and the demo use a scripted model, so nothing costs money.
+It runs on **Claude** or on a **free local model through Ollama**. The tests and the demo use a scripted model, so nothing costs money. You can use it in the terminal or in a web page.
+
+![The web UI: the agent calls tools, then answers, with this month's budgets alongside](docs/web-ui.jpg)
 
 ```
 you › Can I afford the rest of my move-in list this month?
@@ -28,6 +30,7 @@ question ─► model ─► tool calls ─► validate ─► (ask you, if it w
 - **The loop** ([agent.py](budget_coach/agent.py)) sends the conversation and the tool list to the model. It runs each tool the model asks for and sends the results back. It repeats until the model answers in plain text.
 - **The tools** ([tools.py](budget_coach/tools.py)) cover a month summary, a list of entries, a month-by-month comparison, the shopping list, a purchase planner, and three writes: add an expense, set a budget, add a list item.
 - **The model is pluggable** ([models/](budget_coach/models/)). The loop works with a provider-neutral conversation. Each provider turns it into its own API format: [Claude](budget_coach/models/claude.py) through the Anthropic SDK, [Ollama](budget_coach/models/ollama.py) over its local HTTP API, and a [scripted model](budget_coach/models/scripted.py) for tests.
+- **The web UI** ([web.py](budget_coach/web.py), [index.html](budget_coach/static/index.html)) uses only the standard library and listens on 127.0.0.1 only. The agent loop asks for approval by calling a function. In the web version, that call pauses the worker thread until you press Approve or Decline, so the loop is the same in the terminal and the browser. The page polls for events, renders a safe subset of markdown and escapes everything else. A side panel shows the month's budgets and shopping list.
 - **The data** ([store.py](budget_coach/store.py)) is SQLite: entries, budgets per month and category, and a shopping list. New databases start with three months of made-up sample data.
 
 ## The rules it keeps
@@ -49,7 +52,8 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
 budget-coach --demo        # the real tools and loop, with a scripted model; no key needed
-pytest -q                  # 33 tests
+budget-coach --web         # the web UI at http://127.0.0.1:8765
+pytest -q                  # 40 tests
 ```
 
 **With a free local model** (nothing leaves your computer):
@@ -81,6 +85,7 @@ The tests cover the following:
 - recovery from a bad tool call
 - the tool-round limit
 - how each provider shapes its requests and reads replies, using fake clients with no network calls
+- the web server: events, approval in the browser, one question at a time, and JSON-only posts
 - the demo, run against the real tools
 
 They run on Python 3.10 and later.

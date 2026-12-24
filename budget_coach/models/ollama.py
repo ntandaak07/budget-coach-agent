@@ -33,6 +33,10 @@ class OllamaModel:
             self.host = "http://" + self.host
         self.post = post
         self._ids = 0
+        # Left to the model unless set. qwen3:4b reasons even with thinking off, and then its
+        # reasoning lands in the answer, so the default is not to send the setting at all.
+        think = (os.environ.get("BUDGET_COACH_OLLAMA_THINK") or "").lower()
+        self.think = True if think in ("1", "yes", "true") else False if think in ("0", "no", "false") else None
 
     def _messages(self, system: str, turns: list[Turn]) -> list[dict]:
         messages = [{"role": "system", "content": system}]
@@ -56,6 +60,8 @@ class OllamaModel:
                 "name": t.name, "description": t.description, "parameters": t.input_schema}}
                 for t in tools],
         }
+        if self.think is not None:
+            body["think"] = self.think
         try:
             data = self.post(f"{self.host}/api/chat", body, 300)
         except urllib.error.HTTPError as e:

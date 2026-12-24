@@ -79,6 +79,7 @@ def test_ollama_request_and_reply():
     assert url == "http://localhost:11434/api/chat"
     assert body["messages"][0] == {"role": "system", "content": "sys"}
     assert body["tools"][0]["function"]["name"] == "month_summary"
+    assert "think" not in body  # left to the model
     assert turn.text == "Sure."
     assert turn.tool_calls[0].name == "month_summary"
     assert turn.tool_calls[0].args == {"month": "2026-12"}
